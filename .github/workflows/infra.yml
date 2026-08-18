@@ -1,0 +1,92 @@
+name: infra
+
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - "infra/**"
+      - "app/**"
+      - ".github/workflows/infra.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+
+  deploy:
+
+    name: Terraform Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+
+      - name: Install application dependencies
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+
+      - name: Build Lambda
+        working-directory: app
+        run: pnpm run build
+
+
+      - name: Verify build
+        run: |
+          echo "========== APP DIST =========="
+          ls -la app/dist
+
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+
+      - name: Terraform Init
+        working-directory: infra
+        run: terraform init -backend-config=dev.aws.tfbackend
+
+
+      - name: Terraform Validate
+        working-directory: infra
+        run: terraform validate
+
+
+      - name: Terraform Plan
+        working-directory: infra
+        run: terraform plan -var-file=dev.tfvars
+
+
+      - name: Terraform Apply
+        working-directory: infra
+        run: terraform apply -auto-approve -var-file=dev.tfvars
