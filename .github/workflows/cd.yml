@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   id-token: write
 
 jobs:
@@ -29,11 +30,13 @@ jobs:
     steps:
 
       - name: Download Lambda artifact
+        if: github.event_name == 'workflow_run'
         uses: actions/download-artifact@v4
         with:
           name: lambda-dist
           path: app/dist
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
           run-id: ${{ github.event.workflow_run.id }}
 
       - name: Create Lambda package
