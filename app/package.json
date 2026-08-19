@@ -9,7 +9,7 @@
     "test": "export NODE_ENV=local && jest",
     "tdd": "export NODE_ENV=local && jest --watch",
     "coverage": "export NODE_ENV=local && jest --coverage",
-    "watch-ts": "esbuild index.ts --bundle --platform=node --target=node20 --outfile=dist/index.js --watch",
+    "watch-ts": "esbuild index.ts --bundle --platform=node --target=node24 --outfile=dist/index.js --watch",
     "start": "export NODE_ENV=local && nodemon --exec ts-node -r tsconfig-paths/register ./__test__/utils/localRunner.ts",
     "lint": "eslint .",
     "dev": "concurrently \"pnpm watch-ts\" \"pnpm start\"",
