@@ -15,11 +15,11 @@ module "api_gateway" {
   source       = "./modules/api_gateway"
   gateway_name = var.project_name
   // vpce = var.vpce
-  stage_name                         = var.gateway_stage_name
-  http_method                        = var.gateway_http_method
+  stage_name             = var.gateway_stage_name
+  http_method            = var.gateway_http_method
   throttling_burst_limit = var.api_gateway_throttling_burst_limit
   throttling_rate_limit  = var.api_gateway_throttling_rate_limit
-  lambda_invoke_arn                  = module.lambda_core_user_register.lambda_invoke_arn
+  lambda_invoke_arn      = module.lambda_core_user_register.lambda_invoke_arn
 }
 
 module "lambda_core_auth_user_register_event_source" {
@@ -43,6 +43,16 @@ module "lambda_core_user_register" {
   project_name             = var.project_name
   NODE_ENV                 = var.NODE_ENV
   lambda_memory_size       = var.lambda_memory_size
+}
+
+module "github_actions_core_auth_user_register" {
+  source            = "./modules/oidc"
+  role_name         = "github-actions-core-auth-user-register"
+  github_repository = "eltonfullstack/core-auth-user-register"
+
+  tags = {
+    Environment = "global"
+  }
 }
 
 /* module "api_mapping" {
