@@ -45,16 +45,6 @@ module "lambda_core_user_register" {
   lambda_memory_size       = var.lambda_memory_size
 }
 
-module "github_actions_core_auth_user_register" {
-  source = "./modules/oidc"
-  role_name         = "github-actions-core-auth-user-register"
-  github_repository = "eltonfullstack/core-auth-user-register"
-  github_oidc_sub = "repo:eltonfullstack@49503437/core-auth-user-register@1338921593:ref:refs/heads/develop"
-  tags = {
-    Environment = "global"
-  }
-}
-
 /* module "api_mapping" {
     source = "./modules/api_mapping"
     api_gateway_id = module.api_gateway.gateway_id

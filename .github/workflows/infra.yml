@@ -58,6 +58,7 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           role-to-assume: arn:aws:iam::051826705770:role/github-actions-core-auth-user-register
           role-session-name: github-actions-core-auth-user-register
+          audience: sts.amazonaws.com
 
       - name: Verify AWS Identity
         run: aws sts get-caller-identity
@@ -75,8 +76,8 @@ jobs:
 
       - name: Terraform Plan
         working-directory: infra
-        run: terraform plan -var-file=dev.tfvars
+        run: terraform plan -out=tfplan -var-file=dev.tfvars
 
       - name: Terraform Apply
         working-directory: infra
-        run: terraform apply -auto-approve -var-file=dev.tfvars
+        run: terraform apply -auto-approve tfplan
