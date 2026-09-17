@@ -56,11 +56,82 @@ jobs:
           echo "========== APP DIST =========="
           ls -la app/dist
 
+      # ==========================================================
+      # TEMPORÁRIO - Diagnóstico do GitHub OIDC
+      # Não imprime o token JWT no log.
+      # Imprime somente os claims necessários para diagnóstico.
+      # ==========================================================
+      - name: Debug GitHub OIDC Claims
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ${{ env.ACTIONS_ID_TOKEN_REQUEST_URL }}
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ${{ env.ACTIONS_ID_TOKEN_REQUEST_TOKEN }}
+        run: |
+          set -e
+
+          echo "========== GITHUB OIDC DEBUG =========="
+          echo "Repository : $GITHUB_REPOSITORY"
+          echo "Ref        : $GITHUB_REF"
+          echo "Branch     : ${GITHUB_REF_NAME}"
+          echo "Event      : $GITHUB_EVENT_NAME"
+          echo "Workflow   : $GITHUB_WORKFLOW"
+
+          echo ""
+          echo "Obtaining OIDC token..."
+
+          OIDC_RESPONSE=$(curl -sS \
+            -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com")
+
+          OIDC_TOKEN=$(echo "$OIDC_RESPONSE" | jq -r '.value')
+
+          if [ -z "$OIDC_TOKEN" ] || [ "$OIDC_TOKEN" = "null" ]; then
+            echo "ERROR: GitHub OIDC token was not generated."
+            exit 1
+          fi
+
+          echo ""
+          echo "OIDC claims:"
+          
+          python3 - "$OIDC_TOKEN" <<'PY'
+          import base64
+          import json
+          import sys
+
+          token = sys.argv[1]
+
+          payload = token.split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+
+          claims = json.loads(
+              base64.urlsafe_b64decode(payload)
+          )
+
+          safe_claims = {
+              "iss": claims.get("iss"),
+              "aud": claims.get("aud"),
+              "sub": claims.get("sub"),
+              "repository": claims.get("repository"),
+              "repository_owner": claims.get("repository_owner"),
+              "ref": claims.get("ref"),
+              "event_name": claims.get("event_name"),
+          }
+
+          print(json.dumps(safe_claims, indent=2))
+          PY
+
+          echo ""
+          echo "======================================="
+
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ env.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          audience: sts.amazonaws.com
+
+      - name: Verify AWS Identity
+        run: |
+          aws sts get-caller-identity
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
@@ -80,3 +151,4 @@ jobs:
       - name: Terraform Apply
         working-directory: infra
         run: terraform apply -auto-approve -var-file=dev.tfvars
+
