@@ -19,7 +19,7 @@ variable "github_oidc_sub" {
 }
 
 variable "tags" {
-  description = "Tags adicionais da IAM Role!"
+  description = "Tags adicionais da IAM Role!!!"
   type        = map(string)
   default     = {}
 }
