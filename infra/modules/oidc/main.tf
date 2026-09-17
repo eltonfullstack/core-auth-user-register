@@ -53,15 +53,72 @@ resource "aws_iam_role" "github_actions" {
   )
 }
 
-resource "aws_iam_role_policy" "terraform_backend" {
-  name = "${var.role_name}-terraform-backend"
-
+resource "aws_iam_role_policy" "terraform_infrastructure" {
+  name = "${var.role_name}-terraform-infrastructure"
   role = aws_iam_role.github_actions.id
 
   policy = jsonencode({
     Version = "2012-10-17"
 
     Statement = [
+      {
+        Effect = "Allow"
+
+        Action = [
+          "apigateway:*"
+        ]
+
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+
+        Action = [
+          "iam:GetRole",
+          "iam:CreateRole",
+          "iam:DeleteRole",
+          "iam:UpdateRole",
+          "iam:UpdateAssumeRolePolicy",
+          "iam:PutRolePolicy",
+          "iam:DeleteRolePolicy",
+          "iam:AttachRolePolicy",
+          "iam:DetachRolePolicy",
+          "iam:ListAttachedRolePolicies",
+          "iam:ListRolePolicies",
+          "iam:GetRolePolicy",
+          "iam:PassRole"
+        ]
+
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+
+        Action = [
+          "iam:ListOpenIDConnectProviders",
+          "iam:GetOpenIDConnectProvider"
+        ]
+
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+
+        Action = [
+          "lambda:*"
+        ]
+
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+
+        Action = [
+          "logs:*"
+        ]
+
+        Resource = "*"
+      },
       {
         Effect = "Allow"
 
