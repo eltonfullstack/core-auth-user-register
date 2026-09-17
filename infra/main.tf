@@ -62,4 +62,4 @@ module "github_actions_core_auth_user_register" {
     depends_on = [
         module.api_gateway
     ]
-} verificar isso depois*/
+} verificar isso depois...*/
