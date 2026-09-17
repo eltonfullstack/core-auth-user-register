@@ -46,10 +46,10 @@ module "lambda_core_user_register" {
 }
 
 module "github_actions_core_auth_user_register" {
-  source            = "./modules/oidc"
+  source = "./modules/oidc"
   role_name         = "github-actions-core-auth-user-register"
   github_repository = "eltonfullstack/core-auth-user-register"
-
+  github_oidc_sub = "repo:eltonfullstack@49503437/core-auth-user-register@1338921593:ref:refs/heads/develop"
   tags = {
     Environment = "global"
   }

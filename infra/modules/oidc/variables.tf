@@ -13,6 +13,11 @@ variable "github_repository" {
   }
 }
 
+variable "github_oidc_sub" {
+  description = "Subject claim do GitHub OIDC autorizado a assumir a IAM Role."
+  type        = string
+}
+
 variable "tags" {
   description = "Tags adicionais da IAM Role."
   type        = map(string)
