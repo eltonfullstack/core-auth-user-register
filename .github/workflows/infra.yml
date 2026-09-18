@@ -17,17 +17,13 @@ permissions:
 
 env:
   AWS_REGION: us-east-1
-  AWS_ROLE_ARN: arn:aws:iam::051826705770:role/github-actions-core-auth-user-register
 
 jobs:
-
   deploy:
-
     name: Terraform Deploy
     runs-on: ubuntu-latest
 
     steps:
-
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -59,8 +55,13 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ env.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::051826705770:role/github-actions-core-auth-user-register
+          role-session-name: github-actions-core-auth-user-register
+          audience: sts.amazonaws.com
+
+      - name: Verify AWS Identity
+        run: aws sts get-caller-identity
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
@@ -75,8 +76,8 @@ jobs:
 
       - name: Terraform Plan
         working-directory: infra
-        run: terraform plan -var-file=dev.tfvars
+        run: terraform plan -out=tfplan -var-file=dev.tfvars
 
       - name: Terraform Apply
         working-directory: infra
-        run: terraform apply -auto-approve -var-file=dev.tfvars
+        run: terraform apply -auto-approve tfplan
