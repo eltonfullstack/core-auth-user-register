@@ -16,9 +16,7 @@ export const handler = async (
     logger.info("Iniciando criação de usuário");
 
     const payload = JSON.parse(event.body ?? "{}");
-
     const body = registerUserSchema.parse(payload);
-
     const result = await registerUserController(body);
 
     logger.info(result);
