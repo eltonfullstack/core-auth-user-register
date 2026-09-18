@@ -9,6 +9,7 @@ export const handler = async (
   event: APIGatewayProxyEvent,
 ): Promise<APIGatewayProxyResult> => {
   try {
+    
     logger.info("Iniciando criação de usuário");
 
     const payload = JSON.parse(event.body ?? "{}");
