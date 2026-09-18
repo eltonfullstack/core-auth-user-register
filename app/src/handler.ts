@@ -1,6 +1,5 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
 import { ZodError } from "zod";
-
 import { registerUserController } from "./interfaces/controllers/register-user.controller";
 import { registerUserSchema } from "./interfaces/schemas/register-user.schema";
 import {
