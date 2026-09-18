@@ -22,6 +22,9 @@ jobs:
 
     if: github.event.workflow_run.conclusion == 'success'
 
+    outputs:
+      api_endpoint: ${{ steps.api_gateway.outputs.api_endpoint }}
+
     steps:
 
       - name: Checkout
@@ -77,20 +80,54 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-region: us-east-1
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: arn:aws:iam::051826705770:role/github-actions-core-auth-user-register
           role-session-name: github-actions-core-auth-user-register
           audience: sts.amazonaws.com
 
       - name: Deploy Lambda
         run: |
           aws lambda update-function-code \
-            --function-name "${{ secrets.LAMBDA_FUNCTION_NAME }}" \
+            --function-name "core-auth-user-register" \
             --zip-file fileb://app/lambda.zip
 
       - name: Wait for Lambda update
         run: |
           aws lambda wait function-updated \
-            --function-name "${{ secrets.LAMBDA_FUNCTION_NAME }}"
+            --function-name "core-auth-user-register"
+
+      - name: Get API Gateway endpoint
+        id: api_gateway
+        run: |
+
+          API_ID=$(aws apigatewayv2 get-apis \
+            --query "Items[?Name=='core-auth-user-register'].ApiId | [0]" \
+            --output text)
+
+          if [ -z "$API_ID" ] || [ "$API_ID" = "None" ]; then
+            echo "API Gateway 'core-auth-user-register' not found."
+            exit 1
+          fi
+
+          API_ENDPOINT=$(aws apigatewayv2 get-api \
+            --api-id "$API_ID" \
+            --query "ApiEndpoint" \
+            --output text)
+
+          if [ -z "$API_ENDPOINT" ] || [ "$API_ENDPOINT" = "None" ]; then
+            echo "API Gateway endpoint not found."
+            exit 1
+          fi
+
+          echo ""
+          echo "=========================================="
+          echo "          API GATEWAY"
+          echo "=========================================="
+          echo ""
+          echo "API ID:       $API_ID"
+          echo "API Endpoint: $API_ENDPOINT"
+          echo ""
+
+          echo "api_endpoint=$API_ENDPOINT" >> "$GITHUB_OUTPUT"
 
 
   dast:
@@ -106,6 +143,6 @@ jobs:
       - name: OWASP ZAP Baseline Scan
         uses: zaproxy/action-baseline@v0.15.0
         with:
-          target: ${{ secrets.DAST_TARGET_URL }}
+          target: ${{ needs.deploy.outputs.api_endpoint }}
           fail_action: true
           allow_issue_writing: false

@@ -9,7 +9,7 @@ export const handler = async (
   event: APIGatewayProxyEvent,
 ): Promise<APIGatewayProxyResult> => {
   try {
-    
+
     logger.info("Iniciando criação de usuário");
 
     const payload = JSON.parse(event.body ?? "{}");
@@ -22,7 +22,9 @@ export const handler = async (
       message: "Usuário criado com sucesso",
       user: result,
     });
+
   } catch (error: unknown) {
+
     if (error instanceof ZodError) {
       const message = error.issues[0]?.message ?? "Dados inválidos";
 
@@ -36,5 +38,6 @@ export const handler = async (
     logger.error(message);
 
     return errorResponse(message, 500);
+    
   }
 };
