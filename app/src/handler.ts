@@ -2,10 +2,7 @@ import { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
 import { ZodError } from "zod";
 import { registerUserController } from "./interfaces/controllers/register-user.controller";
 import { registerUserSchema } from "./interfaces/schemas/register-user.schema";
-import {
-  errorResponse,
-  successResponse,
-} from "./interfaces/response/http.response";
+import { errorResponse, successResponse } from "./interfaces/response/http.response";
 import { logger } from "./shared/logger/logger";
 
 export const handler = async (
