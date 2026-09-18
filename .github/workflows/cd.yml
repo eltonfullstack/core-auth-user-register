@@ -9,10 +9,9 @@ on:
     branches:
       - develop
 
-  workflow_dispatch:
-
 permissions:
   contents: read
+  actions: read
   id-token: write
 
 jobs:
@@ -22,9 +21,7 @@ jobs:
     name: Deploy Lambda
     runs-on: ubuntu-latest
 
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
+    if: github.event.workflow_run.conclusion == 'success'
 
     steps:
 
@@ -36,9 +33,29 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
 
+      - name: Verify Lambda artifact
+        run: |
+          echo ""
+          echo "=========================================="
+          echo "          LAMBDA ARTIFACT"
+          echo "=========================================="
+          echo ""
+
+          ls -lah app/dist
+
       - name: Create Lambda package
         working-directory: app/dist
         run: zip -r ../lambda.zip .
+
+      - name: Verify Lambda package
+        run: |
+          echo ""
+          echo "=========================================="
+          echo "          LAMBDA PACKAGE"
+          echo "=========================================="
+          echo ""
+
+          ls -lh app/lambda.zip
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
