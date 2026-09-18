@@ -30,7 +30,7 @@ jobs:
         with:
           name: lambda-dist
           path: app/dist
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
 
       - name: Verify Lambda artifact
