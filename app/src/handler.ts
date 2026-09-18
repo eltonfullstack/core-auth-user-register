@@ -22,8 +22,9 @@ export const handler = async (
       message: "Usuário criado com sucesso",
       user: result,
     });
-    
+
   } catch (error: unknown) {
+    
     if (error instanceof ZodError) {
       const message = error.issues[0]?.message ?? "Dados inválidos";
 
