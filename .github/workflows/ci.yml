@@ -6,14 +6,14 @@ on:
       - develop
     paths:
       - "app/**"
-      - ".github/workflows/application-ci.yml"
+      - ".github/workflows/ci.yml"
 
   pull_request:
     branches:
       - develop
     paths:
       - "app/**"
-      - ".github/workflows/application-ci.yml"
+      - ".github/workflows/ci.yml"
 
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ jobs:
 
   lint:
 
-    name: Run Lint
+    name: "1. Lint"
     runs-on: ubuntu-latest
 
     steps:
@@ -55,8 +55,11 @@ jobs:
 
   test:
 
-    name: Run Tests
+    name: "2. Tests"
     runs-on: ubuntu-latest
+
+    needs:
+      - lint
 
     steps:
 
@@ -86,8 +89,11 @@ jobs:
 
   security:
 
-    name: Dependency Security Scan
+    name: "3. Dependency Security"
     runs-on: ubuntu-latest
+
+    needs:
+      - test
 
     steps:
 
@@ -117,12 +123,10 @@ jobs:
 
   build:
 
-    name: Build Lambda
+    name: "4. Build Lambda"
     runs-on: ubuntu-latest
 
     needs:
-      - lint
-      - test
       - security
 
     steps:
@@ -152,7 +156,12 @@ jobs:
 
       - name: Verify build
         run: |
-          echo "========== LAMBDA BUILD =========="
+          echo ""
+          echo "=========================================="
+          echo "             LAMBDA BUILD"
+          echo "=========================================="
+          echo ""
+
           ls -lah app/dist
 
       - name: Upload Lambda artifact
@@ -162,3 +171,4 @@ jobs:
           path: app/dist
           if-no-files-found: error
           retention-days: 1
+
