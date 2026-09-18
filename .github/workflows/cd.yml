@@ -11,7 +11,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
   id-token: write
 
 jobs:
@@ -25,19 +24,36 @@ jobs:
 
     steps:
 
-      - name: Download Lambda artifact
-        uses: actions/download-artifact@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          name: lambda-dist
-          path: app/dist
-          github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
+          ref: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Verify Lambda artifact
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Lambda
+        working-directory: app
+        run: pnpm run build
+
+      - name: Verify Lambda build
         run: |
           echo ""
           echo "=========================================="
-          echo "          LAMBDA ARTIFACT"
+          echo "             LAMBDA BUILD"
           echo "=========================================="
           echo ""
 
@@ -60,8 +76,10 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-1
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: github-actions-core-auth-user-register
+          audience: sts.amazonaws.com
 
       - name: Deploy Lambda
         run: |
