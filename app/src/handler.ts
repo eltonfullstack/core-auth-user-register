@@ -29,7 +29,6 @@ export const handler = async (
       const message = error.issues[0]?.message ?? "Dados inválidos";
 
       logger.warn(message);
-
       return errorResponse(message, 400);
     }
 
