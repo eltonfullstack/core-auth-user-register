@@ -24,7 +24,7 @@ export const handler = async (
     });
 
   } catch (error: unknown) {
-    
+
     if (error instanceof ZodError) {
       const message = error.issues[0]?.message ?? "Dados inválidos";
 
@@ -38,5 +38,6 @@ export const handler = async (
     logger.error(message);
 
     return errorResponse(message, 500);
+    
   }
 };
