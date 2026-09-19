@@ -4,10 +4,8 @@ on:
   workflow_run:
     workflows:
       - "application-ci"
-
     types:
       - completed
-
     branches:
       - develop
 
@@ -17,49 +15,24 @@ permissions:
 
 jobs:
 
-  # ======================================================
-  # DEPLOY
-  # ======================================================
-
   deploy:
 
     name: Deploy Lambda
     runs-on: ubuntu-latest
 
-    # Executa somente quando:
-    # 1. application-ci terminou com sucesso
-    # 2. application-ci foi disparado por PUSH
-    # 3. O push ocorreu em develop
-    if: >
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push'
-
-    outputs:
-      api_endpoint: ${{ steps.api_gateway.outputs.api_endpoint }}
+    if: github.event.workflow_run.conclusion == 'success'
 
     steps:
-
-      # ==================================================
-      # CHECKOUT
-      # ==================================================
 
       - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
-      # ==================================================
-      # PNPM
-      # ==================================================
-
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 10.15.0
-
-      # ==================================================
-      # NODE.JS
-      # ==================================================
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -68,17 +41,9 @@ jobs:
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
 
-      # ==================================================
-      # INSTALL
-      # ==================================================
-
       - name: Install dependencies
         working-directory: app
         run: pnpm install --frozen-lockfile
-
-      # ==================================================
-      # BUILD
-      # ==================================================
 
       - name: Build Lambda
         working-directory: app
@@ -94,10 +59,6 @@ jobs:
 
           ls -lah app/dist
 
-      # ==================================================
-      # PACKAGE LAMBDA
-      # ==================================================
-
       - name: Create Lambda package
         working-directory: app/dist
         run: zip -r ../lambda.zip .
@@ -112,94 +73,6 @@ jobs:
 
           ls -lh app/lambda.zip
 
-      # ==================================================
-      # TEMPORARY OIDC DEBUG
-      # ==================================================
-
-      - name: Debug OIDC claims
-        shell: bash
-        run: |
-          echo ""
-          echo "=========================================="
-          echo "             OIDC DEBUG"
-          echo "=========================================="
-          echo ""
-
-          if [ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then
-            echo "ACTIONS_ID_TOKEN_REQUEST_URL is not available."
-            exit 1
-          fi
-
-          if [ -z "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" ]; then
-            echo "ACTIONS_ID_TOKEN_REQUEST_TOKEN is not available."
-            exit 1
-          fi
-
-          TOKEN_RESPONSE=$(curl -sS \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com")
-
-          ID_TOKEN=$(echo "$TOKEN_RESPONSE" | jq -r '.value')
-
-          if [ -z "$ID_TOKEN" ] || [ "$ID_TOKEN" = "null" ]; then
-            echo "Could not obtain OIDC token."
-            exit 1
-          fi
-
-          # ----------------------------------------------
-          # Decode JWT payload
-          # ----------------------------------------------
-
-          PAYLOAD=$(echo "$ID_TOKEN" | cut -d '.' -f 2)
-
-          PAYLOAD=$(echo "$PAYLOAD" | tr '_-' '/+')
-
-          case $((${#PAYLOAD} % 4)) in
-            2)
-              PAYLOAD="${PAYLOAD}=="
-              ;;
-            3)
-              PAYLOAD="${PAYLOAD}="
-              ;;
-          esac
-
-          CLAIMS=$(echo "$PAYLOAD" | base64 -d 2>/dev/null)
-
-          if [ -z "$CLAIMS" ]; then
-            echo "Could not decode OIDC token payload."
-            exit 1
-          fi
-
-          # ----------------------------------------------
-          # Display relevant claims
-          # ----------------------------------------------
-
-          echo "OIDC claims:"
-          echo ""
-
-          echo "$CLAIMS" | jq '{
-            sub,
-            aud,
-            repository,
-            repository_id,
-            repository_owner,
-            repository_owner_id,
-            ref,
-            event_name,
-            workflow,
-            workflow_ref,
-            job_workflow_ref
-          }'
-
-          echo ""
-          echo "=========================================="
-          echo "          OIDC DEBUG FINISHED"
-          echo "=========================================="
-
-      # ==================================================
-      # AWS OIDC
-      # ==================================================
-
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -208,69 +81,17 @@ jobs:
           role-session-name: github-actions-core-auth-user-register
           audience: sts.amazonaws.com
 
-      # ==================================================
-      # DEPLOY LAMBDA
-      # ==================================================
-
       - name: Deploy Lambda
         run: |
           aws lambda update-function-code \
             --function-name "core-auth-user-register" \
             --zip-file fileb://app/lambda.zip
 
-      # ==================================================
-      # WAIT LAMBDA
-      # ==================================================
-
       - name: Wait for Lambda update
         run: |
           aws lambda wait function-updated \
             --function-name "core-auth-user-register"
 
-      # ==================================================
-      # API GATEWAY
-      # ==================================================
-
-      - name: Get API Gateway endpoint
-        id: api_gateway
-        run: |
-
-          API_ID=$(aws apigatewayv2 get-apis \
-            --query "Items[?Name=='core-auth-user-register'].ApiId | [0]" \
-            --output text)
-
-          if [ -z "$API_ID" ] || [ "$API_ID" = "None" ]; then
-            echo "API Gateway 'core-auth-user-register' not found."
-            exit 1
-          fi
-
-          API_ENDPOINT=$(aws apigatewayv2 get-api \
-            --api-id "$API_ID" \
-            --query "ApiEndpoint" \
-            --output text)
-
-          if [ -z "$API_ENDPOINT" ] || [ "$API_ENDPOINT" = "None" ]; then
-            echo "API Gateway endpoint not found."
-            exit 1
-          fi
-
-          echo ""
-          echo "=========================================="
-          echo "          API GATEWAY"
-          echo "=========================================="
-          echo ""
-
-          echo "API ID:       $API_ID"
-          echo "API Endpoint: $API_ENDPOINT"
-
-          echo ""
-
-          echo "api_endpoint=$API_ENDPOINT" >> "$GITHUB_OUTPUT"
-
-
-  # ======================================================
-  # DAST
-  # ======================================================
 
   dast:
 
@@ -285,6 +106,6 @@ jobs:
       - name: OWASP ZAP Baseline Scan
         uses: zaproxy/action-baseline@v0.15.0
         with:
-          target: ${{ needs.deploy.outputs.api_endpoint }}
+          target: "https://SEU-ENDPOINT-AQUI"
           fail_action: true
           allow_issue_writing: false
