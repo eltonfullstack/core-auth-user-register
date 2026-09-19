@@ -24,8 +24,16 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # ==========================================================
+      # CHECKOUT
+      # ==========================================================
+
       - name: Checkout
         uses: actions/checkout@v4
+
+      # ==========================================================
+      # NODE / PNPM
+      # ==========================================================
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -39,6 +47,10 @@ jobs:
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
 
+      # ==========================================================
+      # APPLICATION
+      # ==========================================================
+
       - name: Install application dependencies
         working-directory: app
         run: pnpm install --frozen-lockfile
@@ -49,26 +61,16 @@ jobs:
 
       - name: Verify build
         run: |
-          echo "========== APP DIST =========="
-          ls -la app/dist
-
-      - name: Debug GitHub OIDC claims
-        shell: bash
-        run: |
           echo "=========================================="
-          echo "       GITHUB OIDC CLAIMS"
+          echo "             APP BUILD"
           echo "=========================================="
           echo ""
 
-          OIDC_TOKEN=$(curl -sSf \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
-            | jq -r '.value')
+          ls -la app/dist
 
-          echo "$OIDC_TOKEN" \
-            | cut -d '.' -f2 \
-            | base64 -d 2>/dev/null \
-            | jq .
+      # ==========================================================
+      # AWS
+      # ==========================================================
 
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -79,23 +81,78 @@ jobs:
           audience: sts.amazonaws.com
 
       - name: Verify AWS Identity
-        run: aws sts get-caller-identity
+        run: |
+          echo "=========================================="
+          echo "           AWS IDENTITY"
+          echo "=========================================="
+          echo ""
+
+          aws sts get-caller-identity
+
+      # ==========================================================
+      # TERRAFORM
+      # ==========================================================
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
 
+      # ----------------------------------------------------------
+      # TERRAFORM INIT
+      # ----------------------------------------------------------
+
       - name: Terraform Init
         working-directory: infra
-        run: terraform init -backend-config=dev.aws.tfbackend
+        run: |
+          echo "=========================================="
+          echo "           TERRAFORM INIT"
+          echo "=========================================="
+          echo ""
+
+          terraform init \
+            -backend-config=dev.aws.tfbackend
+
+      # ----------------------------------------------------------
+      # TERRAFORM VALIDATE
+      # ----------------------------------------------------------
 
       - name: Terraform Validate
         working-directory: infra
-        run: terraform validate
+        run: |
+          echo "=========================================="
+          echo "         TERRAFORM VALIDATE"
+          echo "=========================================="
+          echo ""
+
+          terraform validate
+
+      # ----------------------------------------------------------
+      # TERRAFORM PLAN
+      # ----------------------------------------------------------
 
       - name: Terraform Plan
         working-directory: infra
-        run: terraform plan -out=tfplan -var-file=dev.tfvars
+        run: |
+          echo "=========================================="
+          echo "           TERRAFORM PLAN"
+          echo "=========================================="
+          echo ""
+
+          terraform plan \
+            -out=tfplan \
+            -var-file=dev.tfvars
+
+      # ----------------------------------------------------------
+      # TERRAFORM APPLY
+      # ----------------------------------------------------------
 
       - name: Terraform Apply
         working-directory: infra
-        run: terraform apply -auto-approve tfplan
+        run: |
+          echo "=========================================="
+          echo "          TERRAFORM APPLY"
+          echo "=========================================="
+          echo ""
+
+          terraform apply \
+            -auto-approve \
+            tfplan
