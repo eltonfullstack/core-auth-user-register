@@ -52,6 +52,24 @@ jobs:
           echo "========== APP DIST =========="
           ls -la app/dist
 
+      - name: Debug GitHub OIDC claims
+        shell: bash
+        run: |
+          echo "=========================================="
+          echo "       GITHUB OIDC CLAIMS"
+          echo "=========================================="
+          echo ""
+
+          OIDC_TOKEN=$(curl -sSf \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            | jq -r '.value')
+
+          echo "$OIDC_TOKEN" \
+            | cut -d '.' -f2 \
+            | base64 -d 2>/dev/null \
+            | jq .
+
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
