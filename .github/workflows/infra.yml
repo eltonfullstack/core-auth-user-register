@@ -1,13 +1,13 @@
-name: infra
+name: CD + Infrastructure
 
 on:
-  push:
+  workflow_run:
+    workflows:
+      - "application-ci"
+    types:
+      - completed
     branches:
       - develop
-    paths:
-      - "infra/**"
-      - "app/**"
-      - ".github/workflows/infra.yml"
 
   workflow_dispatch:
 
@@ -17,15 +17,40 @@ permissions:
 
 env:
   AWS_REGION: us-east-1
+  AWS_ROLE_ARN: arn:aws:iam::051826705770:role/github-actions-core-auth-user-register
 
 jobs:
   deploy:
-    name: Terraform Deploy
+    name: Deploy CD + Infrastructure
     runs-on: ubuntu-latest
 
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push'
+      )
+
     steps:
-      - name: Checkout
+
+      # ==========================================================
+      # CHECKOUT
+      # ==========================================================
+
+      - name: Checkout CI commit
+        if: github.event_name == 'workflow_run'
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Checkout manual run
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+
+
+      # ==========================================================
+      # NODE / PNPM
+      # ==========================================================
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -43,41 +68,115 @@ jobs:
         working-directory: app
         run: pnpm install --frozen-lockfile
 
+
+      # ==========================================================
+      # BUILD APPLICATION
+      # ==========================================================
+
       - name: Build Lambda
         working-directory: app
         run: pnpm run build
 
       - name: Verify build
         run: |
-          echo "========== APP DIST =========="
+          echo "=========================================="
+          echo "           APPLICATION BUILD"
+          echo "=========================================="
+          echo ""
+
           ls -la app/dist
+
+
+      # ==========================================================
+      # AWS OIDC
+      # ==========================================================
 
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-region: ${{ env.AWS_REGION }}
-          role-to-assume: arn:aws:iam::051826705770:role/github-actions-core-auth-user-register
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
           role-session-name: github-actions-core-auth-user-register
           audience: sts.amazonaws.com
 
       - name: Verify AWS Identity
-        run: aws sts get-caller-identity
+        run: |
+          echo "=========================================="
+          echo "             AWS IDENTITY"
+          echo "=========================================="
+          echo ""
+
+          aws sts get-caller-identity
+
+
+      # ==========================================================
+      # TERRAFORM
+      # ==========================================================
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
 
+
+      # ==========================================================
+      # TERRAFORM INIT
+      # ==========================================================
+
       - name: Terraform Init
         working-directory: infra
-        run: terraform init -backend-config=dev.aws.tfbackend
+        run: |
+          echo "=========================================="
+          echo "           TERRAFORM INIT"
+          echo "=========================================="
+          echo ""
+
+          terraform init \
+            -backend-config=dev.aws.tfbackend
+
+
+      # ==========================================================
+      # TERRAFORM VALIDATE
+      # ==========================================================
 
       - name: Terraform Validate
         working-directory: infra
-        run: terraform validate
+        run: |
+          echo "=========================================="
+          echo "         TERRAFORM VALIDATE"
+          echo "=========================================="
+          echo ""
+
+          terraform validate
+
+
+      # ==========================================================
+      # TERRAFORM PLAN
+      # ==========================================================
 
       - name: Terraform Plan
         working-directory: infra
-        run: terraform plan -out=tfplan -var-file=dev.tfvars
+        run: |
+          echo "=========================================="
+          echo "            TERRAFORM PLAN"
+          echo "=========================================="
+          echo ""
+
+          terraform plan \
+            -out=tfplan \
+            -var-file=dev.tfvars
+
+
+      # ==========================================================
+      # TERRAFORM APPLY
+      # ==========================================================
 
       - name: Terraform Apply
         working-directory: infra
-        run: terraform apply -auto-approve tfplan
+        run: |
+          echo "=========================================="
+          echo "           TERRAFORM APPLY"
+          echo "=========================================="
+          echo ""
+
+          terraform apply \
+            -auto-approve \
+            tfplan
