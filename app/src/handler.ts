@@ -19,7 +19,7 @@ export const handler = async (
     logger.info(result);
 
     return successResponse({
-      message: "Usuário criado com sucesso!",
+      message: "Usuário criado com sucesso",
       user: result,
     });
 
@@ -38,6 +38,6 @@ export const handler = async (
     logger.error(message);
 
     return errorResponse(message, 500);
-
+    
   }
 };
