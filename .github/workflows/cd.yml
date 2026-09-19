@@ -1,13 +1,39 @@
 name: application-cd
 
 on:
+
+  # ============================================================
+  # CD AUTOMÁTICO
+  #
+  # Por enquanto:
+  # - develop = deploy automático
+  #
+  # stage será habilitado depois que a infraestrutura
+  # do ambiente STAGE estiver separada.
+  #
+  # main NÃO entra aqui porque produção será manual.
+  # ============================================================
+
   workflow_run:
     workflows:
       - "application-ci"
+
     types:
       - completed
+
     branches:
       - develop
+
+  # ============================================================
+  # RELEASE MANUAL
+  #
+  # Utilizado para realizar o deploy de produção.
+  #
+  # No GitHub Actions será possível selecionar a branch.
+  # Para produção, deverá ser selecionada a branch main.
+  # ============================================================
+
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,8 +47,16 @@ jobs:
     runs-on: ubuntu-latest
 
     if: >
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push'
+      (
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push'
+      )
+      ||
+      (
+        github.event_name == 'workflow_dispatch' &&
+        github.ref == 'refs/heads/main'
+      )
 
     steps:
 
@@ -33,7 +67,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       # ============================================================
       # PNPM
@@ -114,6 +148,14 @@ jobs:
 
           echo "GitHub workflow:"
           echo "${{ github.workflow }}"
+
+          echo ""
+          echo "GitHub event:"
+          echo "${{ github.event_name }}"
+
+          echo ""
+          echo "GitHub ref:"
+          echo "${{ github.ref }}"
 
           echo ""
           echo "GitHub workflow ref:"
@@ -240,7 +282,8 @@ jobs:
 
   # ==============================================================
   # DAST
-  # TEMPORARIAMENTE DESABILITADO DURANTE O TESTE DO OIDC
+  #
+  # TEMPORARIAMENTE DESABILITADO
   # ==============================================================
 
   dast:
