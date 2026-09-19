@@ -22,9 +22,6 @@ jobs:
 
     if: github.event.workflow_run.conclusion == 'success'
 
-    outputs:
-      api_endpoint: ${{ steps.api_gateway.outputs.api_endpoint }}
-
     steps:
 
       - name: Checkout
@@ -76,17 +73,6 @@ jobs:
 
           ls -lh app/lambda.zip
 
-      # ==========================================
-      # TEMPORARY OIDC DEBUG
-      # ==========================================
-
-      - name: Debug OIDC claims
-        uses: github/actions-oidc-debugger@main
-
-      # ==========================================
-      # AWS OIDC
-      # ==========================================
-
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -106,40 +92,6 @@ jobs:
           aws lambda wait function-updated \
             --function-name "core-auth-user-register"
 
-      - name: Get API Gateway endpoint
-        id: api_gateway
-        run: |
-
-          API_ID=$(aws apigatewayv2 get-apis \
-            --query "Items[?Name=='core-auth-user-register'].ApiId | [0]" \
-            --output text)
-
-          if [ -z "$API_ID" ] || [ "$API_ID" = "None" ]; then
-            echo "API Gateway 'core-auth-user-register' not found."
-            exit 1
-          fi
-
-          API_ENDPOINT=$(aws apigatewayv2 get-api \
-            --api-id "$API_ID" \
-            --query "ApiEndpoint" \
-            --output text)
-
-          if [ -z "$API_ENDPOINT" ] || [ "$API_ENDPOINT" = "None" ]; then
-            echo "API Gateway endpoint not found."
-            exit 1
-          fi
-
-          echo ""
-          echo "=========================================="
-          echo "          API GATEWAY"
-          echo "=========================================="
-          echo ""
-          echo "API ID:       $API_ID"
-          echo "API Endpoint: $API_ENDPOINT"
-          echo ""
-
-          echo "api_endpoint=$API_ENDPOINT" >> "$GITHUB_OUTPUT"
-
 
   dast:
 
@@ -154,6 +106,6 @@ jobs:
       - name: OWASP ZAP Baseline Scan
         uses: zaproxy/action-baseline@v0.15.0
         with:
-          target: ${{ needs.deploy.outputs.api_endpoint }}
+          target: "https://SEU-ENDPOINT-AQUI"
           fail_action: true
           allow_issue_writing: false
