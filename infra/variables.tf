@@ -72,4 +72,4 @@ variable "cloudwatch_log_retention" {
 /* variable "vpc_security_group_id" {
     type = list(string)
     description = "value of vpc security group id"
-} ...*/
+} */
