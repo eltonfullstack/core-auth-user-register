@@ -1,4 +1,4 @@
-account_id = "051826705770"
+account_id = ""
 // vpc_subnet_ids = ["subnet-01a976ef0c9699059","subnet-0586467896676bc2b"]
 // vpc_security_group_id = ["sgr-068bfdd6365e9c0b3"]
 // vpce = ["vpc-075042105489f1acb"]

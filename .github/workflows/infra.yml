@@ -20,6 +20,7 @@ env:
   AWS_ROLE_ARN: arn:aws:iam::699073937968:role/github-actions-oidc-bootstrap
 
 jobs:
+
   deploy:
     name: Deploy CD + Infrastructure
     runs-on: ubuntu-latest
@@ -33,6 +34,10 @@ jobs:
 
     steps:
 
+      # ==========================================================
+      # CHECKOUT
+      # ==========================================================
+
       - name: Checkout CI commit
         if: github.event_name == 'workflow_run'
         uses: actions/checkout@v4
@@ -42,6 +47,11 @@ jobs:
       - name: Checkout manual run
         if: github.event_name == 'workflow_dispatch'
         uses: actions/checkout@v4
+
+
+      # ==========================================================
+      # NODE / PNPM
+      # ==========================================================
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -54,6 +64,11 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
+
+
+      # ==========================================================
+      # APPLICATION
+      # ==========================================================
 
       - name: Install application dependencies
         working-directory: app
@@ -72,11 +87,16 @@ jobs:
 
           ls -la app/dist
 
+
+      # ==========================================================
+      # AWS OIDC
+      # ==========================================================
+
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-region: ${{ env.AWS_REGION }}
-          role-to-assume: arn:aws:iam::699073937968:role/github-actions-oidc-bootstrap
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
           role-session-name: github-actions-core-auth-user-register
           audience: sts.amazonaws.com
 
@@ -89,17 +109,10 @@ jobs:
 
           aws sts get-caller-identity
 
-          echo ""
-          echo "AWS_REGION:"
-          echo "$AWS_REGION"
 
-          echo ""
-          echo "AWS_ROLE_ARN:"
-          echo "$AWS_ROLE_ARN"
-
-          echo ""
-          echo "ROLE_ARN:"
-          echo "${ROLE_ARN:-<not-defined>}"
+      # ==========================================================
+      # TERRAFORM BACKEND
+      # ==========================================================
 
       - name: Verify Terraform Backend Configuration
         working-directory: infra
@@ -121,6 +134,17 @@ jobs:
           echo ""
           echo "Terraform files:"
           ls -la
+
+          echo ""
+          echo "AWS environment:"
+          echo "AWS_REGION=$AWS_REGION"
+          echo "AWS_ROLE_ARN=$AWS_ROLE_ARN"
+          echo "ROLE_ARN=${ROLE_ARN:-<not-defined>}"
+
+
+      # ==========================================================
+      # VERIFY S3 BACKEND
+      # ==========================================================
 
       - name: Verify Terraform Backend Access
         run: |
@@ -153,17 +177,13 @@ jobs:
             --bucket core-auth-user-register-dev \
             --prefix core-auth-user-register/
 
+
+      # ==========================================================
+      # TERRAFORM
+      # ==========================================================
+
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
-
-      - name: Terraform Version
-        run: |
-          echo "=========================================="
-          echo "          TERRAFORM VERSION"
-          echo "=========================================="
-          echo ""
-
-          terraform version
 
       - name: Terraform Init
         working-directory: infra
