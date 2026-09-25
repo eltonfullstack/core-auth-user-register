@@ -35,7 +35,7 @@ describe("CognitoUserRepository", () => {
     const command = mockSend.mock.calls[0][0] as SignUpCommand;
 
     expect(command.input).toEqual({
-      ClientId: "3i4q6j7sfqtavdrt1srsk8u2bj",
+      ClientId: "3a9gel9lgvghes6shhe71qkj1o",
       Username: data.email,
       Password: data.password,
       UserAttributes: [
