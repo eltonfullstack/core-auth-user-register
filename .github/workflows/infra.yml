@@ -3,7 +3,7 @@ name: Application Continuous Delivery
 on:
   workflow_run:
     workflows:
-      - "application-ci"
+      - "Application Continuous Integration"
     types:
       - completed
     branches:
