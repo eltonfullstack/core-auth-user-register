@@ -1,270 +1,220 @@
 name: CD + Infrastructure
 
 on:
-workflow_run:
-workflows:
-- "application-ci"
-types:
-- completed
-branches:
-- main
+  workflow_run:
+    workflows:
+      - "application-ci"
+    types:
+      - completed
+    branches:
+      - main
 
-workflow_dispatch:
+  workflow_dispatch:
 
 permissions:
-contents: read
-id-token: write
+  contents: read
+  id-token: write
 
 env:
-AWS_REGION: us-east-1
-AWS_ROLE_ARN: arn:aws:iam::699073937968:role/github-actions-oidc-bootstrap
+  AWS_REGION: us-east-1
+  AWS_ROLE_ARN: arn:aws:iam::699073937968:role/github-actions-oidc-bootstrap
 
 jobs:
-deploy:
-name: Deploy CD + Infrastructure
-runs-on: ubuntu-latest
+  deploy:
+    name: Deploy CD + Infrastructure
+    runs-on: ubuntu-latest
 
-```
-if: >
-  github.event_name == 'workflow_dispatch' ||
-  (
-    github.event.workflow_run.conclusion == 'success' &&
-    github.event.workflow_run.event == 'push'
-  )
-
-steps:
-
-  # ==========================================================
-  # CHECKOUT
-  # ==========================================================
-
-  - name: Checkout CI commit
-    if: github.event_name == 'workflow_run'
-    uses: actions/checkout@v4
-    with:
-      ref: ${{ github.event.workflow_run.head_sha }}
-
-  - name: Checkout manual run
-    if: github.event_name == 'workflow_dispatch'
-    uses: actions/checkout@v4
-
-
-  # ==========================================================
-  # NODE / PNPM
-  # ==========================================================
-
-  - name: Setup pnpm
-    uses: pnpm/action-setup@v4
-    with:
-      version: 9
-
-  - name: Setup Node.js
-    uses: actions/setup-node@v4
-    with:
-      node-version: 22
-      cache: pnpm
-      cache-dependency-path: app/pnpm-lock.yaml
-
-  - name: Install application dependencies
-    working-directory: app
-    run: pnpm install --frozen-lockfile
-
-
-  # ==========================================================
-  # BUILD APPLICATION
-  # ==========================================================
-
-  - name: Build Lambda
-    working-directory: app
-    run: pnpm run build
-
-  - name: Verify build
-    run: |
-      echo "=========================================="
-      echo "           APPLICATION BUILD"
-      echo "=========================================="
-      echo ""
-
-      ls -la app/dist
-
-
-  # ==========================================================
-  # DEBUG AWS OIDC
-  # ==========================================================
-
-  - name: Debug GitHub OIDC token
-    shell: bash
-    run: |
-      set -euo pipefail
-
-      echo "=========================================="
-      echo "             GITHUB OIDC DEBUG"
-      echo "=========================================="
-      echo ""
-
-      echo "Repository:"
-      echo "$GITHUB_REPOSITORY"
-      echo ""
-
-      echo "Repository ID:"
-      echo "$GITHUB_REPOSITORY_ID"
-      echo ""
-
-      echo "Repository Owner:"
-      echo "$GITHUB_REPOSITORY_OWNER"
-      echo ""
-
-      echo "Repository Owner ID:"
-      echo "$GITHUB_REPOSITORY_OWNER_ID"
-      echo ""
-
-      echo "GitHub Ref:"
-      echo "$GITHUB_REF"
-      echo ""
-
-      echo "GitHub Event:"
-      echo "$GITHUB_EVENT_NAME"
-      echo ""
-
-      echo "GitHub Workflow:"
-      echo "$GITHUB_WORKFLOW"
-      echo ""
-
-      echo "Requesting temporary OIDC token..."
-
-      OIDC_TOKEN=$(curl \
-        --silent \
-        --show-error \
-        --fail \
-        -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-        "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
-        | jq -r '.value')
-
-      if [ -z "$OIDC_TOKEN" ] || [ "$OIDC_TOKEN" = "null" ]; then
-        echo "ERROR: OIDC token was not returned."
-        exit 1
-      fi
-
-      OIDC_PAYLOAD=$(echo "$OIDC_TOKEN" | cut -d '.' -f 2)
-
-      OIDC_PAYLOAD=$(python3 -c "
-      import base64
-      import sys
-
-      payload = sys.stdin.read().strip()
-      payload += '=' * (-len(payload) % 4)
-
-      print(
-          base64.urlsafe_b64decode(payload).decode('utf-8')
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push'
       )
-      " <<< "$OIDC_PAYLOAD")
 
-      echo ""
-      echo "OIDC token claims:"
-      echo ""
+    steps:
 
-      echo "$OIDC_PAYLOAD" | jq '{
-        sub: .sub,
-        aud: .aud,
-        repository: .repository,
-        repository_id: .repository_id,
-        repository_owner: .repository_owner,
-        repository_owner_id: .repository_owner_id,
-        ref: .ref,
-        event_name: .event_name
-      }'
+      - name: Checkout CI commit
+        if: github.event_name == 'workflow_run'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
+      - name: Checkout manual run
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
 
-  # ==========================================================
-  # AWS OIDC
-  # ==========================================================
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
 
-  - name: Configure AWS Credentials
-    uses: aws-actions/configure-aws-credentials@v4
-    with:
-      aws-region: ${{ env.AWS_REGION }}
-      role-to-assume: ${{ env.AWS_ROLE_ARN }}
-      role-session-name: github-actions-core-auth-user-register
-      audience: sts.amazonaws.com
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
 
-  - name: Verify AWS Identity
-    run: |
-      echo "=========================================="
-      echo "             AWS IDENTITY"
-      echo "=========================================="
-      echo ""
+      - name: Install application dependencies
+        working-directory: app
+        run: pnpm install --frozen-lockfile
 
-      aws sts get-caller-identity
+      - name: Build Lambda
+        working-directory: app
+        run: pnpm run build
 
+      - name: Verify build
+        run: |
+          echo "=========================================="
+          echo "           APPLICATION BUILD"
+          echo "=========================================="
+          echo ""
 
-  # ==========================================================
-  # TERRAFORM
-  # ==========================================================
+          ls -la app/dist
 
-  - name: Setup Terraform
-    uses: hashicorp/setup-terraform@v3
+      - name: Debug GitHub OIDC token
+        shell: bash
+        run: |
+          set -euo pipefail
 
+          echo "=========================================="
+          echo "             GITHUB OIDC DEBUG"
+          echo "=========================================="
+          echo ""
 
-  # ==========================================================
-  # TERRAFORM INIT
-  # ==========================================================
+          echo "Repository:"
+          echo "$GITHUB_REPOSITORY"
+          echo ""
 
-  - name: Terraform Init
-    working-directory: infra
-    run: |
-      echo "=========================================="
-      echo "           TERRAFORM INIT"
-      echo "=========================================="
-      echo ""
+          echo "Repository ID:"
+          echo "$GITHUB_REPOSITORY_ID"
+          echo ""
 
-      terraform init \
-        -backend-config=dev.aws.tfbackend
+          echo "Repository Owner:"
+          echo "$GITHUB_REPOSITORY_OWNER"
+          echo ""
 
+          echo "Repository Owner ID:"
+          echo "$GITHUB_REPOSITORY_OWNER_ID"
+          echo ""
 
-  # ==========================================================
-  # TERRAFORM VALIDATE
-  # ==========================================================
+          echo "GitHub Ref:"
+          echo "$GITHUB_REF"
+          echo ""
 
-  - name: Terraform Validate
-    working-directory: infra
-    run: |
-      echo "=========================================="
-      echo "         TERRAFORM VALIDATE"
-      echo "=========================================="
-      echo ""
+          echo "GitHub Event:"
+          echo "$GITHUB_EVENT_NAME"
+          echo ""
 
-      terraform validate
+          echo "GitHub Workflow:"
+          echo "$GITHUB_WORKFLOW"
+          echo ""
 
+          echo "Requesting temporary OIDC token..."
 
-  # ==========================================================
-  # TERRAFORM PLAN
-  # ==========================================================
+          OIDC_TOKEN=$(curl \
+            --silent \
+            --show-error \
+            --fail \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
+            | jq -r '.value')
 
-  - name: Terraform Plan
-    working-directory: infra
-    run: |
-      echo "=========================================="
-      echo "            TERRAFORM PLAN"
-      echo "=========================================="
-      echo ""
+          if [ -z "$OIDC_TOKEN" ] || [ "$OIDC_TOKEN" = "null" ]; then
+            echo "ERROR: OIDC token was not returned."
+            exit 1
+          fi
 
-      terraform plan \
-        -out=tfplan \
-        -var-file=dev.tfvars
+          OIDC_PAYLOAD=$(echo "$OIDC_TOKEN" | cut -d '.' -f 2)
 
+          OIDC_PAYLOAD=$(python3 -c "
+          import base64
+          import sys
 
-  # ==========================================================
-  # TERRAFORM APPLY
-  # ==========================================================
+          payload = sys.stdin.read().strip()
+          payload += '=' * (-len(payload) % 4)
 
-  - name: Terraform Apply
-    working-directory: infra
-    run: |
-      echo "=========================================="
-      echo "           TERRAFORM APPLY"
-      echo "=========================================="
-      echo ""
+          print(
+              base64.urlsafe_b64decode(payload).decode('utf-8')
+          )
+          " <<< "$OIDC_PAYLOAD")
 
-      terraform apply \
-        -auto-approve \
-        tfplan
+          echo ""
+          echo "OIDC token claims:"
+          echo ""
+
+          echo "$OIDC_PAYLOAD" | jq '{
+            sub: .sub,
+            aud: .aud,
+            repository: .repository,
+            repository_id: .repository_id,
+            repository_owner: .repository_owner,
+            repository_owner_id: .repository_owner_id,
+            ref: .ref,
+            event_name: .event_name
+          }'
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          role-session-name: github-actions-core-auth-user-register
+          audience: sts.amazonaws.com
+
+      - name: Verify AWS Identity
+        run: |
+          echo "=========================================="
+          echo "             AWS IDENTITY"
+          echo "=========================================="
+          echo ""
+
+          aws sts get-caller-identity
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        working-directory: infra
+        run: |
+          echo "=========================================="
+          echo "           TERRAFORM INIT"
+          echo "=========================================="
+          echo ""
+
+          terraform init \
+            -backend-config=dev.aws.tfbackend
+
+      - name: Terraform Validate
+        working-directory: infra
+        run: |
+          echo "=========================================="
+          echo "         TERRAFORM VALIDATE"
+          echo "=========================================="
+          echo ""
+
+          terraform validate
+
+      - name: Terraform Plan
+        working-directory: infra
+        run: |
+          echo "=========================================="
+          echo "            TERRAFORM PLAN"
+          echo "=========================================="
+          echo ""
+
+          terraform plan \
+            -out=tfplan \
+            -var-file=dev.tfvars
+
+      - name: Terraform Apply
+        working-directory: infra
+        run: |
+          echo "=========================================="
+          echo "           TERRAFORM APPLY"
+          echo "=========================================="
+          echo ""
+
+          terraform apply \
+            -auto-approve \
+            tfplan
