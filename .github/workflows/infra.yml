@@ -21,8 +21,8 @@ env:
 
 jobs:
 
-  deploy:
-    name: Deploy CD + Infrastructure
+  build:
+    name: 01 - Build
     runs-on: ubuntu-latest
 
     if: >
@@ -33,11 +33,6 @@ jobs:
       )
 
     steps:
-
-      # ==========================================================
-      # CHECKOUT
-      # ==========================================================
-
       - name: Checkout CI commit
         if: github.event_name == 'workflow_run'
         uses: actions/checkout@v4
@@ -47,11 +42,6 @@ jobs:
       - name: Checkout manual run
         if: github.event_name == 'workflow_dispatch'
         uses: actions/checkout@v4
-
-
-      # ==========================================================
-      # NODE / PNPM
-      # ==========================================================
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -64,11 +54,6 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
-
-
-      # ==========================================================
-      # APPLICATION
-      # ==========================================================
 
       - name: Install application dependencies
         working-directory: app
@@ -87,11 +72,19 @@ jobs:
 
           ls -la app/dist
 
+      - name: Upload Lambda build
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambda-dist
+          path: app/dist
+          if-no-files-found: error
 
-      # ==========================================================
-      # AWS OIDC
-      # ==========================================================
+  aws-auth:
+    name: 02 - AWS Auth
+    needs: build
+    runs-on: ubuntu-latest
 
+    steps:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -109,10 +102,35 @@ jobs:
 
           aws sts get-caller-identity
 
+  terraform-init:
+    name: 03 - Terraform Init
+    needs: aws-auth
+    runs-on: ubuntu-latest
 
-      # ==========================================================
-      # TERRAFORM BACKEND
-      # ==========================================================
+    steps:
+      - name: Checkout CI commit
+        if: github.event_name == 'workflow_run'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Checkout manual run
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+
+      - name: Download Lambda build
+        uses: actions/download-artifact@v4
+        with:
+          name: lambda-dist
+          path: app/dist
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          role-session-name: github-actions-core-auth-user-register-terraform-init
+          audience: sts.amazonaws.com
 
       - name: Verify Terraform Backend Configuration
         working-directory: infra
@@ -139,12 +157,6 @@ jobs:
           echo "AWS environment:"
           echo "AWS_REGION=$AWS_REGION"
           echo "AWS_ROLE_ARN=$AWS_ROLE_ARN"
-          echo "ROLE_ARN=${ROLE_ARN:-<not-defined>}"
-
-
-      # ==========================================================
-      # VERIFY S3 BACKEND
-      # ==========================================================
 
       - name: Verify Terraform Backend Access
         run: |
@@ -177,11 +189,6 @@ jobs:
             --bucket core-auth-user-register-dev \
             --prefix core-auth-user-register/
 
-
-      # ==========================================================
-      # TERRAFORM
-      # ==========================================================
-
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
 
@@ -208,6 +215,47 @@ jobs:
 
           terraform validate
 
+  terraform-plan:
+    name: 04 - Terraform Plan
+    needs: terraform-init
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout CI commit
+        if: github.event_name == 'workflow_run'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Checkout manual run
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+
+      - name: Download Lambda build
+        uses: actions/download-artifact@v4
+        with:
+          name: lambda-dist
+          path: app/dist
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          role-session-name: github-actions-core-auth-user-register-terraform-plan
+          audience: sts.amazonaws.com
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        working-directory: infra
+        run: |
+          terraform init \
+            -input=false \
+            -no-color \
+            -backend-config=dev.aws.tfbackend
+
       - name: Terraform Plan
         working-directory: infra
         run: |
@@ -222,16 +270,31 @@ jobs:
             -out=tfplan \
             -var-file=dev.tfvars
 
-      - name: Terraform Apply
-        working-directory: infra
-        run: |
-          echo "=========================================="
-          echo "           TERRAFORM APPLY"
-          echo "=========================================="
-          echo ""
+      - name: Upload Terraform Plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plan
+          path: infra/tfplan
+          if-no-files-found: error
 
-          terraform apply \
-            -input=false \
-            -no-color \
-            -auto-approve \
-            tfplan
+  terraform-apply:
+    name: 05 - Terraform Apply
+    needs: terraform-plan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout CI commit
+        if: github.event_name == 'workflow_run'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Checkout manual run
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+
+      - name: Download Lambda build
+        uses: actions/download-artifact@v4
+        with:
+          name: lambda-dist
+          path: app/dist

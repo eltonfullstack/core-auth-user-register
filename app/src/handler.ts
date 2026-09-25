@@ -19,7 +19,7 @@ export const handler = async (
     logger.info(result);
 
     return successResponse({
-      statusCode: 201, // colocar em uma constant depois.....
+      statusCode: 201, // colocar em uma constant depois...
       message: "User created successfully",
       user: result,
     });
