@@ -344,6 +344,33 @@ jobs:
             -out=tfplan \
             -var-file=dev.tfvars
 
+      # ----------------------------------------------------------
+      # O archive_file gera o ZIP durante o terraform plan.
+      # Esse ZIP precisa existir também no runner do apply.
+      # ----------------------------------------------------------
+
+      - name: Verify Lambda ZIP
+        run: |
+          echo "=========================================="
+          echo "           LAMBDA ZIP"
+          echo "=========================================="
+          echo ""
+
+          echo "Current directory:"
+          pwd
+
+          echo ""
+          echo "Generated ZIP:"
+          ls -lah app-core-auth-user-register.zip
+
+      - name: Upload Lambda package
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambda-package
+          path: app-core-auth-user-register.zip
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload Terraform Plan
         uses: actions/upload-artifact@v4
         with:
@@ -396,6 +423,29 @@ jobs:
           echo ""
           echo "Build SHA256:"
           sha256sum app/dist/index.js
+
+      # ----------------------------------------------------------
+      # Esse ZIP é o mesmo arquivo utilizado durante o plan.
+      # ----------------------------------------------------------
+
+      - name: Download Lambda package
+        uses: actions/download-artifact@v4
+        with:
+          name: lambda-package
+          path: .
+
+      - name: Verify Lambda package
+        run: |
+          echo "=========================================="
+          echo "        LAMBDA PACKAGE FOR APPLY"
+          echo "=========================================="
+          echo ""
+
+          ls -lah app-core-auth-user-register.zip
+
+      # ----------------------------------------------------------
+      # Baixa o plano gerado pelo terraform-plan.
+      # ----------------------------------------------------------
 
       - name: Download Terraform Plan
         uses: actions/download-artifact@v4
