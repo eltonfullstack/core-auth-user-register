@@ -20,7 +20,7 @@ export const handler = async (
 
     return successResponse({
       statusCode: 201, // colocar em uma constant depois.
-      message: "User created successfully. You will receive an email. E Deus é bom demais!",
+      message: "Só o Senhor Jesus é Rei!",
       user: result,
     });
 
