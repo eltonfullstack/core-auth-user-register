@@ -8,6 +8,16 @@ variable "account_id" {
   description = "value of account id"
 }
 
+variable "function_name" {
+  description = "Nome da Lambda."
+  type        = string
+}
+
+variable "cloudwatch_log_retention" {
+  description = "Retenção dos logs da Lambda em dias."
+  type        = number
+}
+
 /*variable "vpc_subnet_ids" {
     type = list(string)
     description = "value of vpc subnet ids"
@@ -31,9 +41,4 @@ variable "lambda_timeout" {
 variable "lambda_memory_size" {
   type        = number
   description = "value of lambda memory size"
-}
-
-variable "cloudwatch_log_retention" {
-  type        = number
-  description = "value of cloudwatch log retention"
 }

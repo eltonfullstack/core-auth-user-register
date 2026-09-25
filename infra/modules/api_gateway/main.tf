@@ -85,6 +85,41 @@ resource "aws_api_gateway_method_settings" "api_gateway_method_settings" {
 
   depends_on = [
     aws_api_gateway_rest_api.api_gateway,
-    aws_api_gateway_stage.api_gateway_stage
+    aws_api_gateway_stage.api_gateway_stage,
+    aws_api_gateway_account.api_gateway_account
+  ]
+}
+
+data "aws_iam_policy_document" "api_gateway_cloudwatch_assume_role" {
+  statement {
+    effect = "Allow"
+
+    principals {
+      type        = "Service"
+      identifiers = ["apigateway.amazonaws.com"]
+    }
+
+    actions = [
+      "sts:AssumeRole"
+    ]
+  }
+}
+
+resource "aws_iam_role" "api_gateway_cloudwatch" {
+  name = "${var.gateway_name}-cloudwatch"
+
+  assume_role_policy = data.aws_iam_policy_document.api_gateway_cloudwatch_assume_role.json
+}
+
+resource "aws_iam_role_policy_attachment" "api_gateway_cloudwatch" {
+  role       = aws_iam_role.api_gateway_cloudwatch.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs"
+}
+
+resource "aws_api_gateway_account" "api_gateway_account" {
+  cloudwatch_role_arn = aws_iam_role.api_gateway_cloudwatch.arn
+
+  depends_on = [
+    aws_iam_role_policy_attachment.api_gateway_cloudwatch
   ]
 }

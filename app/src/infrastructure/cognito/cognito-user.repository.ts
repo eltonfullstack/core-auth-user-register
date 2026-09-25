@@ -6,7 +6,7 @@ export const createCognitoUserRepository = (): UserRepository => {
   return {
     async create({ email, password }) {
       const command = new SignUpCommand({
-        ClientId: "3i4q6j7sfqtavdrt1srsk8u2bj",
+        ClientId: "3a9gel9lgvghes6shhe71qkj1o",
         Username: email,
         Password: password,
         UserAttributes: [

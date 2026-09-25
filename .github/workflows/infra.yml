@@ -7,7 +7,7 @@ on:
     types:
       - completed
     branches:
-      - develop
+      - main
 
   workflow_dispatch:
 
@@ -17,7 +17,7 @@ permissions:
 
 env:
   AWS_REGION: us-east-1
-  AWS_ROLE_ARN: arn:aws:iam::051826705770:role/github-actions-core-auth-user-register
+  AWS_ROLE_ARN: arn:aws:iam::699073937968:role/github-actions-oidc-bootstrap
 
 jobs:
   deploy:
