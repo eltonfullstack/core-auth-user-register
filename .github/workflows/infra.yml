@@ -89,6 +89,39 @@ jobs:
 
           aws sts get-caller-identity
 
+          echo ""
+          echo "AWS_REGION:"
+          echo "$AWS_REGION"
+
+          echo ""
+          echo "AWS_ROLE_ARN:"
+          echo "$AWS_ROLE_ARN"
+
+          echo ""
+          echo "ROLE_ARN:"
+          echo "${ROLE_ARN:-<not-defined>}"
+
+      - name: Verify Terraform Backend Configuration
+        working-directory: infra
+        run: |
+          echo "=========================================="
+          echo "       TERRAFORM BACKEND CONFIG"
+          echo "=========================================="
+          echo ""
+
+          echo "Current directory:"
+          pwd
+
+          echo ""
+          echo "Backend file:"
+          echo "------------------------------------------"
+          cat dev.aws.tfbackend
+          echo "------------------------------------------"
+
+          echo ""
+          echo "Terraform files:"
+          ls -la
+
       - name: Verify Terraform Backend Access
         run: |
           echo "=========================================="
@@ -122,6 +155,15 @@ jobs:
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Version
+        run: |
+          echo "=========================================="
+          echo "          TERRAFORM VERSION"
+          echo "=========================================="
+          echo ""
+
+          terraform version
 
       - name: Terraform Init
         working-directory: infra
