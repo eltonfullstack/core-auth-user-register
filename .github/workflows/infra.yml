@@ -1,4 +1,4 @@
-name: CD + Infrastructure
+name: Application Continuous Delivery
 
 on:
   workflow_run:
