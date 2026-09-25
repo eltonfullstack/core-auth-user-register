@@ -21,6 +21,10 @@ env:
 
 jobs:
 
+  # ============================================================
+  # 01 - BUILD
+  # ============================================================
+
   build:
     name: 01 - Build
     runs-on: ubuntu-latest
@@ -33,6 +37,7 @@ jobs:
       )
 
     steps:
+
       - name: Checkout CI commit
         if: github.event_name == 'workflow_run'
         uses: actions/checkout@v4
@@ -57,20 +62,31 @@ jobs:
 
       - name: Install application dependencies
         working-directory: app
-        run: pnpm install --frozen-lockfile
+        run: |
+          pnpm install --frozen-lockfile
 
       - name: Build Lambda
         working-directory: app
-        run: pnpm run build
+        run: |
+          pnpm run build
 
-      - name: Verify build
+      - name: Verify Lambda build
         run: |
           echo "=========================================="
           echo "           APPLICATION BUILD"
           echo "=========================================="
           echo ""
 
-          ls -la app/dist
+          echo "Build directory:"
+          ls -lah app/dist
+
+          echo ""
+          echo "Lambda entry point:"
+          ls -lah app/dist/index.js
+
+          echo ""
+          echo "Build SHA256:"
+          sha256sum app/dist/index.js
 
       - name: Upload Lambda build
         uses: actions/upload-artifact@v4
@@ -78,6 +94,12 @@ jobs:
           name: lambda-dist
           path: app/dist
           if-no-files-found: error
+          retention-days: 1
+
+
+  # ============================================================
+  # 02 - AWS AUTH
+  # ============================================================
 
   aws-auth:
     name: 02 - AWS Auth
@@ -85,6 +107,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -102,12 +125,18 @@ jobs:
 
           aws sts get-caller-identity
 
+
+  # ============================================================
+  # 03 - TERRAFORM INIT
+  # ============================================================
+
   terraform-init:
     name: 03 - Terraform Init
     needs: aws-auth
     runs-on: ubuntu-latest
 
     steps:
+
       - name: Checkout CI commit
         if: github.event_name == 'workflow_run'
         uses: actions/checkout@v4
@@ -123,6 +152,23 @@ jobs:
         with:
           name: lambda-dist
           path: app/dist
+
+      - name: Verify Lambda build
+        run: |
+          echo "=========================================="
+          echo "        DOWNLOADED LAMBDA BUILD"
+          echo "=========================================="
+          echo ""
+
+          ls -lah app/dist
+
+          echo ""
+          echo "Lambda entry point:"
+          ls -lah app/dist/index.js
+
+          echo ""
+          echo "Build SHA256:"
+          sha256sum app/dist/index.js
 
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -215,12 +261,18 @@ jobs:
 
           terraform validate
 
+
+  # ============================================================
+  # 04 - TERRAFORM PLAN
+  # ============================================================
+
   terraform-plan:
     name: 04 - Terraform Plan
     needs: terraform-init
     runs-on: ubuntu-latest
 
     steps:
+
       - name: Checkout CI commit
         if: github.event_name == 'workflow_run'
         uses: actions/checkout@v4
@@ -237,6 +289,23 @@ jobs:
           name: lambda-dist
           path: app/dist
 
+      - name: Verify Lambda build
+        run: |
+          echo "=========================================="
+          echo "        DOWNLOADED LAMBDA BUILD"
+          echo "=========================================="
+          echo ""
+
+          ls -lah app/dist
+
+          echo ""
+          echo "Lambda entry point:"
+          ls -lah app/dist/index.js
+
+          echo ""
+          echo "Build SHA256:"
+          sha256sum app/dist/index.js
+
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -251,6 +320,11 @@ jobs:
       - name: Terraform Init
         working-directory: infra
         run: |
+          echo "=========================================="
+          echo "           TERRAFORM INIT"
+          echo "=========================================="
+          echo ""
+
           terraform init \
             -input=false \
             -no-color \
@@ -276,6 +350,12 @@ jobs:
           name: terraform-plan
           path: infra/tfplan
           if-no-files-found: error
+          retention-days: 1
+
+
+  # ============================================================
+  # 05 - TERRAFORM APPLY
+  # ============================================================
 
   terraform-apply:
     name: 05 - Terraform Apply
@@ -283,6 +363,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
       - name: Checkout CI commit
         if: github.event_name == 'workflow_run'
         uses: actions/checkout@v4
@@ -298,3 +379,95 @@ jobs:
         with:
           name: lambda-dist
           path: app/dist
+
+      - name: Verify Lambda build
+        run: |
+          echo "=========================================="
+          echo "        LAMBDA BUILD FOR APPLY"
+          echo "=========================================="
+          echo ""
+
+          ls -lah app/dist
+
+          echo ""
+          echo "Lambda entry point:"
+          ls -lah app/dist/index.js
+
+          echo ""
+          echo "Build SHA256:"
+          sha256sum app/dist/index.js
+
+      - name: Download Terraform Plan
+        uses: actions/download-artifact@v4
+        with:
+          name: terraform-plan
+          path: infra
+
+      - name: Verify Terraform Plan
+        working-directory: infra
+        run: |
+          echo "=========================================="
+          echo "        TERRAFORM PLAN ARTIFACT"
+          echo "=========================================="
+          echo ""
+
+          ls -lah tfplan
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          role-session-name: github-actions-core-auth-user-register-terraform-apply
+          audience: sts.amazonaws.com
+
+      - name: Verify AWS Identity
+        run: |
+          echo "=========================================="
+          echo "             AWS IDENTITY"
+          echo "=========================================="
+          echo ""
+
+          aws sts get-caller-identity
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        working-directory: infra
+        run: |
+          echo "=========================================="
+          echo "           TERRAFORM INIT"
+          echo "=========================================="
+          echo ""
+
+          timeout 120s terraform init \
+            -input=false \
+            -no-color \
+            -backend-config=dev.aws.tfbackend
+
+      - name: Terraform Apply
+        working-directory: infra
+        run: |
+          echo "=========================================="
+          echo "           TERRAFORM APPLY"
+          echo "=========================================="
+          echo ""
+
+          terraform apply \
+            -input=false \
+            -no-color \
+            tfplan
+
+      - name: Verify Lambda Deployment
+        run: |
+          echo "=========================================="
+          echo "        LAMBDA DEPLOYMENT"
+          echo "=========================================="
+          echo ""
+
+          aws lambda get-function \
+            --function-name core-auth-user-register \
+            --region "$AWS_REGION" \
+            --query 'Configuration.[FunctionName,LastModified,CodeSha256,Version,LastUpdateStatus]' \
+            --output table
