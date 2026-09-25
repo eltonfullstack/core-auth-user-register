@@ -5,7 +5,7 @@
     "strict": true,
     "resolveJsonModule": true,
     "esModuleInterop": true,
-
+    "ignoreDeprecations": "6.0",
     "outDir": "dist",
     "rootDir": "src",
     "baseUrl": "./src",
