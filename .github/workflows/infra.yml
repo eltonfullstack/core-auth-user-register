@@ -111,8 +111,8 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-region: ${{ env.AWS_REGION }}
-          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::699073937968:role/github-actions-oidc-bootstrap
           role-session-name: github-actions-core-auth-user-register
           audience: sts.amazonaws.com
 
@@ -125,58 +125,17 @@ jobs:
 
           aws sts get-caller-identity
 
-
-  # ============================================================
-  # 03 - TERRAFORM INIT
-  # ============================================================
-
-  terraform-init:
-    name: 03 - Terraform Init
-    needs: aws-auth
-    runs-on: ubuntu-latest
-
-    steps:
-
-      - name: Checkout CI commit
-        if: github.event_name == 'workflow_run'
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-
-      - name: Checkout manual run
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/checkout@v4
-
-      - name: Download Lambda build
-        uses: actions/download-artifact@v4
-        with:
-          name: lambda-dist
-          path: app/dist
-
-      - name: Verify Lambda build
-        run: |
-          echo "=========================================="
-          echo "        DOWNLOADED LAMBDA BUILD"
-          echo "=========================================="
           echo ""
-
-          ls -lah app/dist
+          echo "AWS_REGION:"
+          echo "$AWS_REGION"
 
           echo ""
-          echo "Lambda entry point:"
-          ls -lah app/dist/index.js
+          echo "AWS_ROLE_ARN:"
+          echo "$AWS_ROLE_ARN"
 
           echo ""
-          echo "Build SHA256:"
-          sha256sum app/dist/index.js
-
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-region: ${{ env.AWS_REGION }}
-          role-to-assume: ${{ env.AWS_ROLE_ARN }}
-          role-session-name: github-actions-core-auth-user-register-terraform-init
-          audience: sts.amazonaws.com
+          echo "ROLE_ARN:"
+          echo "${ROLE_ARN:-<not-defined>}"
 
       - name: Verify Terraform Backend Configuration
         working-directory: infra
@@ -198,11 +157,6 @@ jobs:
           echo ""
           echo "Terraform files:"
           ls -la
-
-          echo ""
-          echo "AWS environment:"
-          echo "AWS_REGION=$AWS_REGION"
-          echo "AWS_ROLE_ARN=$AWS_ROLE_ARN"
 
       - name: Verify Terraform Backend Access
         run: |
@@ -237,6 +191,15 @@ jobs:
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Version
+        run: |
+          echo "=========================================="
+          echo "          TERRAFORM VERSION"
+          echo "=========================================="
+          echo ""
+
+          terraform version
 
       - name: Terraform Init
         working-directory: infra
