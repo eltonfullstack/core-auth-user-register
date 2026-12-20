@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
-
 const esbuild = require('esbuild');
 
 esbuild.build({
@@ -7,7 +5,7 @@ esbuild.build({
   bundle: true,
   platform: 'node',
   target: 'node20',
-  outdir: 'dist',
+  outdir: 'dist', // cria pasta dist
   sourcemap: true,
   minify: false,
 }).then(() => {
