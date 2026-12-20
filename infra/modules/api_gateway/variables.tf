@@ -1,5 +1,5 @@
 variable "gateway_name" {
-    type = string
+  type = string
 }
 
 /* variable "vpce" {
@@ -7,26 +7,26 @@ variable "gateway_name" {
 } */
 
 variable "stage_name" {
-    type = string
-    description = "value of stage name"
+  type        = string
+  description = "value of stage name"
 }
 
 variable "http_method" {
-    type = string
-    description = "value of http method"
+  type        = string
+  description = "value of http method"
 }
 
 variable "throttling_burst_limit" {
-    type = number
-    description = "value of throttling burst limit"
+  type        = number
+  description = "value of throttling burst limit"
 }
 
 variable "throttling_rate_limit" {
-    type = number
-    description = "value of throttling rate limit"  
+  type        = number
+  description = "value of throttling rate limit"
 }
 
 variable "lambda_invoke_arn" {
-    type = string
-    description = "value of lambda invoke arn"
+  type        = string
+  description = "value of lambda invoke arn"
 }

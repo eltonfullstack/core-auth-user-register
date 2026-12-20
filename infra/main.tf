@@ -15,11 +15,11 @@ module "api_gateway" {
   source       = "./modules/api_gateway"
   gateway_name = var.project_name
   // vpce = var.vpce
-  stage_name                         = var.gateway_stage_name
-  http_method                        = var.gateway_http_method
+  stage_name             = var.gateway_stage_name
+  http_method            = var.gateway_http_method
   throttling_burst_limit = var.api_gateway_throttling_burst_limit
   throttling_rate_limit  = var.api_gateway_throttling_rate_limit
-  lambda_invoke_arn                  = module.lambda_core_user_register.lambda_invoke_arn
+  lambda_invoke_arn      = module.lambda_core_auth_user_register.lambda_invoke_arn
 }
 
 module "lambda_core_auth_user_register_event_source" {
@@ -27,17 +27,18 @@ module "lambda_core_auth_user_register_event_source" {
   stage_name                           = var.gateway_stage_name
   http_method                          = var.gateway_http_method
   api_gateway_deployment_execution_arn = module.api_gateway.deployment_execution_arn
-  lambda_function_name                 = module.lambda_core_user_register.lambda_function_name
+  lambda_function_name                 = module.lambda_core_auth_user_register.lambda_function_name
   depends_on = [
-    module.lambda_core_user_register
+    module.lambda_core_auth_user_register
   ]
 }
 
-module "lambda_core_user_register" {
+module "lambda_core_auth_user_register" {
   source     = "./modules/lambda_core_auth_user_register"
   account_id = var.account_id
   // vpc_subnet_ids = var.vpc_subnet_ids
   // vpc_security_group_id = var.vpc_security_group_id
+  function_name            = "core-auth-user-register"
   cloudwatch_log_retention = var.cloudwatch_log_retention
   lambda_timeout           = var.lambda_timeout
   project_name             = var.project_name
@@ -52,4 +53,4 @@ module "lambda_core_user_register" {
     depends_on = [
         module.api_gateway
     ]
-} */
+} verificar isso depois.*/

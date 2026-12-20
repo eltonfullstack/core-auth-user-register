@@ -33,6 +33,11 @@ resource "aws_iam_role_policy_attachment" "lambda_role_basic_execution_policy_at
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
+resource "aws_cloudwatch_log_group" "lambda" {
+  name              = "/aws/lambda/${var.function_name}"
+  retention_in_days = var.cloudwatch_log_retention
+}
+
 /* resource "aws_iam_role_policy_attachment" "lambda_role_vpc_policy_attachment" {
     role = aws_iam_role.lambda_role.name
     policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"

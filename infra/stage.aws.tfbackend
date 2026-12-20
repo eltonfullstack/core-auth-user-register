@@ -1,0 +1,3 @@
+bucket = "core-auth-user-register"
+key    = "core-auth-user-register/stage/terraform.tfstate"
+region = "us-east-1"
