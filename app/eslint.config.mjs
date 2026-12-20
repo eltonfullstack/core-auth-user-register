@@ -23,4 +23,11 @@ export default tseslint.config(
   },
 
   ...tseslint.configs.recommended,
+
+  {
+    files: ["esbuild.config.js"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
 );
